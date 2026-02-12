@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研究調査プロンプト生成ツール</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-sub: #64748b;
+    --success: #16a34a;
+    --accent: #7c3aed;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+  .subtitle {
+    color: var(--text-sub);
+    font-size: 0.875rem;
+    margin-bottom: 1.5rem;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+  .card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Accordion sections */
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.625rem 0;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 0.75rem;
+  }
+  .section-toggle h3 {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--primary);
+  }
+  .section-toggle .arrow {
+    font-size: 0.625rem;
+    color: var(--text-sub);
+    transition: transform 0.2s;
+  }
+  .section-toggle.open .arrow { transform: rotate(180deg); }
+  .section-body {
+    display: none;
+    padding-bottom: 0.5rem;
+  }
+  .section-body.open { display: block; }
+
+  .field {
+    margin-bottom: 1rem;
+  }
+  .field:last-child {
+    margin-bottom: 0;
+  }
+  label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    color: var(--text);
+  }
+  label .hint {
+    font-weight: 400;
+    color: var(--text-sub);
+    font-size: 0.75rem;
+  }
+  input[type="text"],
+  textarea,
+  select {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--card);
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  }
+  textarea {
+    resize: vertical;
+    min-height: 3.5rem;
+  }
+  select { cursor: pointer; }
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.875rem;
+  }
+  .checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 400;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .checkbox-group input[type="checkbox"] {
+    accent-color: var(--primary);
+  }
+  .btn-generate {
+    width: 100%;
+    padding: 0.75rem;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-top: 0.75rem;
+  }
+  .btn-generate:hover {
+    background: var(--primary-hover);
+  }
+
+  /* Output side */
+  .output-area {
+    position: sticky;
+    top: 1.5rem;
+  }
+  .output-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--border);
+    gap: 0.5rem;
+  }
+  .output-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .output-btns {
+    display: flex;
+    gap: 0.375rem;
+  }
+  .btn-sm {
+    padding: 0.3rem 0.7rem;
+    background: var(--card);
+    border: 1px solid var(--primary);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-sm.primary { color: var(--primary); }
+  .btn-sm.primary:hover { background: var(--primary); color: #fff; }
+  .btn-sm.accent {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-sm.accent:hover { background: var(--accent); color: #fff; }
+  .btn-sm.copied {
+    background: var(--success);
+    border-color: var(--success);
+    color: #fff;
+  }
+  #output {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 1.25rem;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.75rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 300px;
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+  #output .placeholder {
+    color: #64748b;
+    font-style: italic;
+  }
+
+  /* Template bar */
+  .template-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .template-bar-label {
+    font-size: 0.75rem;
+    color: var(--text-sub);
+    font-weight: 600;
+    margin-right: 0.25rem;
+  }
+  .btn-template {
+    padding: 0.3rem 0.7rem;
+    background: #eef2ff;
+    color: var(--primary);
+    border: 1px solid #c7d2fe;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-template:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  /* Variable tags */
+  .var-tag-area {
+    margin-top: 0.75rem;
+  }
+  .var-tag-area label {
+    font-size: 0.75rem;
+    margin-bottom: 0.375rem;
+  }
+  .var-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  .var-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+  }
+  .var-tag .remove {
+    cursor: pointer;
+    color: #dc2626;
+    font-weight: 700;
+    margin-left: 0.125rem;
+  }
+  .var-input-row {
+    display: flex;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+  }
+  .var-input-row input { flex: 1; font-size: 0.75rem; padding: 0.3rem 0.5rem; }
+  .var-input-row select { width: auto; font-size: 0.75rem; padding: 0.3rem 0.5rem; }
+  .btn-add-var {
+    padding: 0.3rem 0.625rem;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    font-size: 0.6875rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-add-var:hover { background: #166534; color: #fff; }
+
+  /* 出力形式の説明 */
+  .output-desc {
+    margin-top: 0.375rem;
+    padding: 0.5rem 0.625rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.6875rem;
+    color: var(--text-sub);
+    line-height: 1.6;
+  }
+  .output-desc .desc-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.125rem;
+  }
+  .output-desc code {
+    display: block;
+    margin-top: 0.25rem;
+    padding: 0.375rem 0.5rem;
+    background: #1e293b;
+    color: #e2e8f0;
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.625rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>研究調査プロンプト生成ツール</h1>
+  <p class="subtitle">フォームを埋めてボタンを押すだけで、AI調査依頼用のMarkdownプロンプトを生成・ダウンロードできます</p>
+
+  <div class="template-bar">
+    <span class="template-bar-label">テンプレート：</span>
+    <button class="btn-template" onclick="applyTemplate('literature')">文献レビュー</button>
+    <button class="btn-template" onclick="applyTemplate('case')">事例分析</button>
+    <button class="btn-template" onclick="applyTemplate('theory')">理論比較</button>
+    <button class="btn-template" onclick="applyTemplate('trend')">トレンド調査</button>
+    <button class="btn-template" onclick="applyTemplate('hypothesis')">仮説構築支援</button>
+    <button class="btn-template" onclick="applyTemplate('variable')">変数関係整理</button>
+  </div>
+
+  <div class="layout">
+    <!-- ===== 入力フォーム ===== -->
+    <div class="card">
+      <h2 class="card-title">調査内容の入力</h2>
+      <form id="promptForm" onsubmit="generate(event)">
+
+        <!-- SEC 1: 基本情報 -->
+        <div class="section-toggle open" onclick="toggleSection(this)">
+          <h3>1. 基本情報</h3><span class="arrow">▼</span>
+        </div>
+        <div class="section-body open">
+          <div class="field">
+            <label for="theme">調査テーマ <span class="hint">*必須</span></label>
+            <input type="text" id="theme" placeholder="例：リモートワークが従業員の生産性に与える影響" required>
+          </div>
+          <div class="field">
+            <label for="background">背景・目的</label>
+            <textarea id="background" rows="3" placeholder="例：論文の先行研究セクションで使用するため、過去10年の主要な議論を整理したい"></textarea>
+          </div>
+          <div class="field">
+            <label for="researchQ">リサーチクエスチョン</label>
+            <textarea id="researchQ" rows="2" placeholder="例：リモートワークの頻度と従業員の生産性にはどのような関係があるか？"></textarea>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="discipline">学問分野</label>
+              <select id="discipline">
+                <optgroup label="人文学">
+                  <option value="philosophy">哲学・倫理学</option>
+                  <option value="literature">文学・言語学</option>
+                  <option value="history">歴史学・考古学</option>
+                  <option value="arts">芸術学</option>
+                </optgroup>
+                <optgroup label="社会科学">
+                  <option value="law">法学・政治学</option>
+                  <option value="economics">経済学</option>
+                  <option value="management" selected>経営学・商学</option>
+                  <option value="sociology">社会学</option>
+                  <option value="psychology">心理学</option>
+                  <option value="education">教育学</option>
+                </optgroup>
+                <optgroup label="自然科学">
+                  <option value="math">数学・統計学</option>
+                  <option value="physics">物理学</option>
+                  <option value="chemistry">化学</option>
+                  <option value="biology">生物学</option>
+                  <option value="geoscience">地球科学・環境学</option>
+                </optgroup>
+                <optgroup label="工学・情報">
+                  <option value="engineering">工学全般</option>
+                  <option value="cs">情報科学・情報工学</option>
+                  <option value="architecture">建築学</option>
+                </optgroup>
+                <optgroup label="医歯薬・生命">
+                  <option value="medical">医学・歯学</option>
+                  <option value="nursing">看護学・保健学</option>
+                  <option value="pharmacy">薬学</option>
+                  <option value="agriculture">農学・食品科学</option>
+                </optgroup>
+                <optgroup label="学際・複合">
+                  <option value="interdisciplinary">学際・複合領域</option>
+                  <option value="other">その他（自由記述）</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label for="academicLevel">学術レベル</label>
+              <select id="academicLevel">
+                <option value="doctoral">博士課程・査読論文向け</option>
+                <option value="master">修士論文向け</option>
+                <option value="undergrad">学部論文向け</option>
+                <option value="practical">実務・レポート向け</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEC 2: 先行研究の整理方法 -->
+        <div class="section-toggle open" onclick="toggleSection(this)">
+          <h3>2. 先行研究の整理方法</h3><span class="arrow">▼</span>
+        </div>
+        <div class="section-body open">
+          <div class="field">
+            <label for="reviewStyle">先行研究の整理方式</label>
+            <select id="reviewStyle">
+              <option value="proscons">賛否対比型（支持する研究 vs 反する研究）</option>
+              <option value="chronological">年代順（研究の発展過程を時系列で追う）</option>
+              <option value="thematic">テーマ別（概念・論点ごとに分類）</option>
+              <option value="theoretical">理論別（理論的枠組みごとに整理）</option>
+              <option value="methodological">方法論別（定量・定性・混合等で分類）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="citationStyle">引用規格</label>
+            <select id="citationStyle">
+              <option value="apa7">APA 第7版（著者, 年）</option>
+              <option value="apa6">APA 第6版</option>
+              <option value="jpnstandard">日本語学会標準（著者（年）形式）</option>
+              <option value="harvard">ハーバード方式</option>
+              <option value="numbered">番号方式（[1][2]...）</option>
+              <option value="custom">カスタム（下記で指定）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="scope">調査範囲・制約条件</label>
+            <textarea id="scope" rows="2" placeholder="例：査読付き学術論文を中心に、2010年以降。日本語および英語文献を対象"></textarea>
+          </div>
+          <div class="field">
+            <label for="keywords">キーワード <span class="hint">カンマ区切り</span></label>
+            <input type="text" id="keywords" placeholder="例：リモートワーク, 生産性, テレワーク, ハイブリッド勤務">
+          </div>
+        </div>
+
+        <!-- SEC 3: 理論・変数構造 -->
+        <div class="section-toggle open" onclick="toggleSection(this)">
+          <h3>3. 理論・変数構造</h3><span class="arrow">▼</span>
+        </div>
+        <div class="section-body open">
+          <div class="field">
+            <label for="theories">関連理論・フレームワーク</label>
+            <input type="text" id="theories" placeholder="例：自己決定理論, 社会交換理論, JD-Rモデル">
+          </div>
+          <div class="field">
+            <label>変数間の関係を指定 <span class="hint">＋追加ボタン または Shift+Enter で追加</span></label>
+            <div id="varTagsContainer" class="var-tag-area">
+              <div class="var-tags" id="varTags"></div>
+              <div class="var-input-row">
+                <input type="text" id="varNameInput" placeholder="変数名（例：職務満足感）">
+                <select id="varRoleInput">
+                  <option value="independent">独立変数</option>
+                  <option value="dependent">従属変数</option>
+                  <option value="mediator">媒介変数</option>
+                  <option value="moderator">調整変数</option>
+                  <option value="control">統制変数</option>
+                </select>
+                <button type="button" class="btn-add-var" onclick="addVariable()">＋追加</button>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="theoryUse">理論の使い方</label>
+            <select id="theoryUse">
+              <option value="explain">現象を説明する理論的根拠として</option>
+              <option value="compare">複数理論を比較検討するために</option>
+              <option value="build">新たな理論的枠組みを構築するために</option>
+              <option value="none">特に指定しない</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- SEC 4: 出力設定 -->
+        <div class="section-toggle open" onclick="toggleSection(this)">
+          <h3>4. 出力設定</h3><span class="arrow">▼</span>
+        </div>
+        <div class="section-body open">
+          <div class="row-2">
+            <div class="field">
+              <label for="outputType">出力形式</label>
+              <select id="outputType" onchange="showOutputDesc()">
+                <option value="structured">構造化レポート</option>
+                <option value="table">比較表形式</option>
+                <option value="narrative">論述形式</option>
+                <option value="summary">要約＋箇条書き</option>
+                <option value="paperDraft">論文ドラフト構成</option>
+              </select>
+              <div class="output-desc" id="outputDesc"></div>
+            </div>
+            <div class="field">
+              <label for="language">回答言語</label>
+              <select id="language">
+                <option value="ja">日本語</option>
+                <option value="en">English</option>
+                <option value="both">日本語（主要概念に英語併記）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>出力に含める項目</label>
+            <div class="checkbox-group">
+              <label><input type="checkbox" value="definition" checked> 定義・概念整理</label>
+              <label><input type="checkbox" value="history"> 歴史的経緯</label>
+              <label><input type="checkbox" value="debate" checked> 主要な議論・論争点</label>
+              <label><input type="checkbox" value="cases"> 具体的事例</label>
+              <label><input type="checkbox" value="data"> 統計データ</label>
+              <label><input type="checkbox" value="comparison"> 比較分析</label>
+              <label><input type="checkbox" value="implication"> 実務的示唆</label>
+              <label><input type="checkbox" value="future"> 今後の研究課題</label>
+              <label><input type="checkbox" value="gap"> 研究のギャップ</label>
+              <label><input type="checkbox" value="mechanism"> メカニズム・プロセス</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>参考文献に関する指示</label>
+            <div class="checkbox-group" id="refChecks">
+              <label><input type="checkbox" value="seminal" checked> seminal works（原典）を含める</label>
+              <label><input type="checkbox" value="meta"> メタ分析・レビュー論文を優先</label>
+              <label><input type="checkbox" value="empirical"> 実証研究を優先</label>
+              <label><input type="checkbox" value="recent"> 直近5年以内の文献を重視</label>
+              <label><input type="checkbox" value="japanese"> 日本語文献を含める</label>
+              <label><input type="checkbox" value="scale"> 使用尺度（スケール名・項目数）を記載</label>
+              <label><input type="checkbox" value="effect"> 効果量・パス係数を記載</label>
+              <label><input type="checkbox" value="doi"> DOIまたはURLを付記</label>
+            </div>
+            <textarea id="references" rows="2" placeholder="その他の指示があれば自由記述（例：特定の著者の文献を必ず含めること）" style="margin-top:0.5rem"></textarea>
+          </div>
+
+          <div class="field">
+            <label>検索ソースの制約 <span class="hint">チェックした条件がプロンプトに反映されます</span></label>
+            <div class="checkbox-group" id="sourceChecks">
+              <label><input type="checkbox" value="peerreview" checked> 査読付き論文のみ</label>
+              <label><input type="checkbox" value="openaccess"> オープンアクセスのみ</label>
+            </div>
+            <div class="source-conditions" style="margin-top:0.5rem">
+              <div class="row-2" style="margin-bottom:0.375rem">
+                <div>
+                  <label style="font-size:0.6875rem;font-weight:400;color:var(--text-sub)">インパクトファクター下限</label>
+                  <input type="text" id="ifMin" placeholder="例：2.0（空欄=指定なし）" style="font-size:0.75rem;padding:0.3rem 0.5rem">
+                </div>
+                <div>
+                  <label style="font-size:0.6875rem;font-weight:400;color:var(--text-sub)">被引用数の下限</label>
+                  <input type="text" id="citationMin" placeholder="例：50（空欄=指定なし）" style="font-size:0.75rem;padding:0.3rem 0.5rem">
+                </div>
+              </div>
+              <div class="row-2" style="margin-bottom:0.375rem">
+                <div>
+                  <label style="font-size:0.6875rem;font-weight:400;color:var(--text-sub)">対象国・地域</label>
+                  <input type="text" id="sourceCountry" placeholder="例：日本, アメリカ, EU" style="font-size:0.75rem;padding:0.3rem 0.5rem">
+                </div>
+                <div>
+                  <label style="font-size:0.6875rem;font-weight:400;color:var(--text-sub)">優先ジャーナル・出版元</label>
+                  <input type="text" id="sourceJournals" placeholder="例：Academy of Management Journal" style="font-size:0.75rem;padding:0.3rem 0.5rem">
+                </div>
+              </div>
+              <div>
+                <label style="font-size:0.6875rem;font-weight:400;color:var(--text-sub)">優先DB・検索サイト</label>
+                <div class="checkbox-group" id="dbChecks" style="margin-top:0.25rem">
+                  <label><input type="checkbox" value="gscholar"> Google Scholar</label>
+                  <label><input type="checkbox" value="pubmed"> PubMed</label>
+                  <label><input type="checkbox" value="scopus"> Scopus</label>
+                  <label><input type="checkbox" value="wos"> Web of Science</label>
+                  <label><input type="checkbox" value="cinii"> CiNii</label>
+                  <label><input type="checkbox" value="jstage"> J-STAGE</label>
+                  <label><input type="checkbox" value="ssrn"> SSRN</label>
+                  <label><input type="checkbox" value="eric"> ERIC</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="notes">その他の指示</label>
+            <textarea id="notes" rows="2" placeholder="例：概念間の定義の相違を明確に区別すること。論理的な飛躍がないようにすること"></textarea>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-generate">プロンプトを生成</button>
+      </form>
+    </div>
+
+    <!-- ===== 出力エリア ===== -->
+    <div class="card output-area">
+      <div class="output-header">
+        <h2>生成されたプロンプト</h2>
+        <div class="output-btns">
+          <button class="btn-sm primary" id="copyBtn" onclick="copyOutput()">コピー</button>
+          <button class="btn-sm accent" onclick="downloadMd()">↓ .md保存</button>
+        </div>
+      </div>
+      <div id="output"><span class="placeholder">左のフォームを入力して「プロンプトを生成」を押してください</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==== アコーディオン ==== */
+function toggleSection(el) {
+  el.classList.toggle('open');
+  el.nextElementSibling.classList.toggle('open');
+}
+
+/* ==== 変数タグ ==== */
+let variables = [];
+const roleLabels = {
+  independent: '独立変数',
+  dependent: '従属変数',
+  mediator: '媒介変数',
+  moderator: '調整変数',
+  control: '統制変数'
+};
+const roleColors = {
+  independent: '#dbeafe;color:#1e40af;border-color:#93c5fd',
+  dependent: '#fef3c7;color:#92400e;border-color:#fcd34d',
+  mediator: '#f0fdf4;color:#166534;border-color:#bbf7d0',
+  moderator: '#fdf2f8;color:#9d174d;border-color:#f9a8d4',
+  control: '#f1f5f9;color:#475569;border-color:#cbd5e1'
+};
+
+function addVariable() {
+  const name = document.getElementById('varNameInput').value.trim();
+  const role = document.getElementById('varRoleInput').value;
+  if (!name) return;
+  variables.push({ name, role });
+  document.getElementById('varNameInput').value = '';
+  renderVarTags();
+}
+
+function removeVariable(idx) {
+  variables.splice(idx, 1);
+  renderVarTags();
+}
+
+function renderVarTags() {
+  const container = document.getElementById('varTags');
+  container.innerHTML = variables.map((v, i) =>
+    `<span class="var-tag" style="background:${roleColors[v.role]}">
+      ${v.name}(${roleLabels[v.role]})
+      <span class="remove" onclick="removeVariable(${i})">×</span>
+    </span>`
+  ).join('');
+}
+
+/* ==== テンプレート ==== */
+const templates = {
+  literature: {
+    background: '論文の先行研究セクションに使用するため、主要な学術的議論と研究動向を体系的に整理したい',
+    researchQ: '',
+    scope: '査読付き学術論文を中心に、過去10年の文献を対象とする',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'thematic', citationStyle: 'apa7',
+    theoryUse: 'explain',
+    outputType: 'structured', language: 'both',
+    checks: ['definition', 'history', 'debate', 'future', 'gap'],
+    refChecks: ['seminal', 'meta', 'japanese'],
+    sourceChecks: ['peerreview'], dbChecks: [],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '',
+    notes: '主要概念には英語の原語を併記すること。概念間の定義の違いを明確にすること'
+  },
+  case: {
+    background: '実務における成功・失敗要因を分析し、実践的な知見を得たい',
+    researchQ: '', scope: '日本国内および海外の代表的な事例を対象とする',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'thematic', citationStyle: 'apa7',
+    theoryUse: 'explain',
+    outputType: 'table', language: 'ja',
+    checks: ['cases', 'comparison', 'implication'],
+    refChecks: ['seminal', 'recent', 'japanese'],
+    sourceChecks: [], dbChecks: [],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '企業の公開資料や信頼性の高い業界レポートも可',
+    notes: '各事例について背景・施策・結果・示唆を整理すること'
+  },
+  theory: {
+    background: '複数の理論的アプローチを比較検討し、研究の理論的枠組みを構築したい',
+    researchQ: '', scope: '主要な理論・フレームワークを対象とする',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'theoretical', citationStyle: 'apa7',
+    theoryUse: 'compare',
+    outputType: 'table', language: 'both',
+    checks: ['definition', 'comparison', 'debate', 'mechanism'],
+    refChecks: ['seminal', 'meta'],
+    sourceChecks: ['peerreview'], dbChecks: [],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '',
+    notes: '各理論の前提・主張・限界・適用範囲を明確に区別して記述すること'
+  },
+  trend: {
+    background: '当該分野の最新動向と将来展望を把握し、研究の位置づけを明確にしたい',
+    researchQ: '', scope: '過去5年間の動向を中心に、今後の展望も含める',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'chronological', citationStyle: 'apa7',
+    theoryUse: 'none',
+    outputType: 'structured', language: 'both',
+    checks: ['data', 'history', 'cases', 'future'],
+    refChecks: ['recent', 'japanese'],
+    sourceChecks: [], dbChecks: [],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '官公庁の統計データや業界団体のレポートも活用すること',
+    notes: '可能な範囲で具体的な数値やデータを含めること'
+  },
+  hypothesis: {
+    background: '仮説を構築するために、変数間の理論的根拠と実証的エビデンスを整理したい',
+    researchQ: '', scope: '査読付き学術論文を中心に、実証研究の結果を重視する',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'proscons', citationStyle: 'apa7',
+    theoryUse: 'explain',
+    outputType: 'structured', language: 'both',
+    checks: ['definition', 'debate', 'mechanism', 'gap'],
+    refChecks: ['seminal', 'empirical', 'effect'],
+    sourceChecks: ['peerreview'], dbChecks: ['gscholar', 'scopus'],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '',
+    notes: '各変数間の関係について、支持するエビデンスと反するエビデンスを明確に区分すること。仮説の論理的根拠が追えるように記述すること'
+  },
+  variable: {
+    background: '研究モデルに含まれる変数間の関係性を先行研究から体系的に整理したい',
+    researchQ: '', scope: '実証研究を中心に、メタ分析やSEMを用いた研究を優先',
+    keywords: '', theories: '',
+    discipline: 'management', academicLevel: 'doctoral',
+    reviewStyle: 'proscons', citationStyle: 'apa7',
+    theoryUse: 'explain',
+    outputType: 'table', language: 'both',
+    checks: ['definition', 'comparison', 'mechanism', 'gap', 'data'],
+    refChecks: ['empirical', 'scale', 'effect', 'meta'],
+    sourceChecks: ['peerreview'], dbChecks: ['gscholar', 'scopus'],
+    ifMin: '', citationMin: '', sourceCountry: '', sourceJournals: '',
+    references: '',
+    notes: '変数間の関係を著者(年)＝結果（β値・相関等）の形式で整理すること。媒介・調整効果が検討された研究は特に注記すること'
+  }
+};
+
+function applyTemplate(type) {
+  const t = templates[type];
+  document.getElementById('background').value = t.background;
+  document.getElementById('researchQ').value = t.researchQ;
+  document.getElementById('scope').value = t.scope;
+  document.getElementById('keywords').value = t.keywords;
+  document.getElementById('theories').value = t.theories;
+  document.getElementById('discipline').value = t.discipline;
+  document.getElementById('academicLevel').value = t.academicLevel;
+  document.getElementById('reviewStyle').value = t.reviewStyle;
+  document.getElementById('citationStyle').value = t.citationStyle;
+  document.getElementById('theoryUse').value = t.theoryUse;
+  document.getElementById('outputType').value = t.outputType;
+  document.getElementById('language').value = t.language;
+  document.getElementById('references').value = t.references;
+  document.getElementById('notes').value = t.notes;
+  document.querySelectorAll('.checkbox-group:not(#refChecks) input[type="checkbox"]').forEach(cb => {
+    cb.checked = t.checks.includes(cb.value);
+  });
+  document.querySelectorAll('#refChecks input[type="checkbox"]').forEach(cb => {
+    cb.checked = (t.refChecks || []).includes(cb.value);
+  });
+  document.querySelectorAll('#sourceChecks input[type="checkbox"]').forEach(cb => {
+    cb.checked = (t.sourceChecks || []).includes(cb.value);
+  });
+  document.querySelectorAll('#dbChecks input[type="checkbox"]').forEach(cb => {
+    cb.checked = (t.dbChecks || []).includes(cb.value);
+  });
+  document.getElementById('ifMin').value = t.ifMin || '';
+  document.getElementById('citationMin').value = t.citationMin || '';
+  document.getElementById('sourceCountry').value = t.sourceCountry || '';
+  document.getElementById('sourceJournals').value = t.sourceJournals || '';
+  showOutputDesc();
+}
+
+/* ==== ラベル変換 ==== */
+function getCheckedItems() {
+  const labels = {
+    definition: '定義・概念整理',
+    history: '歴史的経緯',
+    debate: '主要な議論・論争点（支持/反対の両面）',
+    cases: '具体的事例',
+    data: '統計データ・効果量',
+    comparison: '比較分析',
+    implication: '実務的示唆',
+    future: '今後の研究課題',
+    gap: '先行研究のギャップ・未解明点',
+    mechanism: '媒介・調整メカニズムの整理'
+  };
+  const checked = [];
+  document.querySelectorAll('.checkbox-group input[type="checkbox"]:checked').forEach(cb => {
+    checked.push(labels[cb.value] || cb.value);
+  });
+  return checked;
+}
+
+const refCheckLabels = {
+  seminal: 'seminal works（原典・初出論文）を必ず含めること',
+  meta: 'メタ分析・系統的レビュー論文があれば優先的に参照すること',
+  empirical: '実証研究（定量・定性）を優先すること',
+  recent: '直近5年以内の文献を重視すること',
+  japanese: '日本語文献も含めること',
+  scale: '使用された尺度（スケール名・著者・項目数）を記載すること',
+  effect: '効果量・パス係数・相関係数など定量的結果を記載すること',
+  doi: 'DOIまたはURLを可能な限り付記すること'
+};
+
+function getCheckedRefItems() {
+  const checked = [];
+  document.querySelectorAll('#refChecks input[type="checkbox"]:checked').forEach(cb => {
+    checked.push(refCheckLabels[cb.value] || cb.value);
+  });
+  return checked;
+}
+
+const outputLabels = {
+  structured: '見出しと箇条書きを用いた構造化レポート',
+  table: '比較表（Markdownテーブル）を中心とした整理',
+  narrative: '論述形式の文章（段落構成）',
+  summary: '要約＋箇条書き形式',
+  paperDraft: '論文の章立て構成に沿ったドラフト'
+};
+const reviewLabels = {
+  proscons: '賛否対比型：ある主張を支持する研究と、反する研究を対置して整理する',
+  chronological: '年代順：研究の発展過程を時系列で追い、議論の変遷を示す',
+  thematic: 'テーマ別：概念や論点ごとにグルーピングして整理する',
+  theoretical: '理論別：理論的枠組みごとに先行研究を分類する',
+  methodological: '方法論別：定量研究・定性研究・混合研究法などで分類する'
+};
+const citationLabels = {
+  apa7: 'APA第7版（著者, 年）形式',
+  apa6: 'APA第6版形式',
+  jpnstandard: '日本語学会標準形式（著者（年）形式）',
+  harvard: 'ハーバード方式',
+  numbered: '番号方式（[1][2]...）',
+  custom: 'カスタム形式（その他の指示欄で指定）'
+};
+const disciplineLabels = {
+  philosophy: '哲学・倫理学', literature: '文学・言語学',
+  history: '歴史学・考古学', arts: '芸術学',
+  law: '法学・政治学', economics: '経済学',
+  management: '経営学・商学', sociology: '社会学',
+  psychology: '心理学', education: '教育学',
+  math: '数学・統計学', physics: '物理学',
+  chemistry: '化学', biology: '生物学',
+  geoscience: '地球科学・環境学',
+  engineering: '工学', cs: '情報科学・情報工学',
+  architecture: '建築学',
+  medical: '医学・歯学', nursing: '看護学・保健学',
+  pharmacy: '薬学', agriculture: '農学・食品科学',
+  interdisciplinary: '学際・複合領域', other: ''
+};
+const levelLabels = {
+  doctoral: '博士課程・査読論文に耐えうる学術的厳密さ',
+  master: '修士論文に適した水準',
+  undergrad: '学部論文に適した水準',
+  practical: '実務・ビジネスレポート向け'
+};
+const theoryUseLabels = {
+  explain: '現象を説明する理論的根拠として使用する',
+  compare: '複数理論を比較検討し、最適な理論を選定する',
+  build: '新たな理論的枠組みの構築に向けた材料として使用する',
+  none: ''
+};
+const langLabels = {
+  ja: '日本語で回答すること',
+  en: 'Respond in English',
+  both: '日本語で回答すること。主要な学術概念には英語の原語を併記すること'
+};
+
+/* ==== 出力形式の説明表示 ==== */
+const outputDescriptions = {
+  structured: {
+    title: '構造化レポート',
+    text: '見出し（##）と箇条書き（-）で階層的に整理。先行研究の全体像を把握したいときに。',
+    example: '## 1. リモートワークの定義と分類\n- Gajendran & Harrison(2007)は...\n- Allen et al.(2015)は3類型を提示\n\n## 2. 生産性への影響\n- 正の影響を報告した研究\n  - Bloom et al.(2015): 生産性13%向上\n- 負の影響を報告した研究\n  - ...'
+  },
+  table: {
+    title: '比較表形式',
+    text: 'Markdownテーブルで著者・年・結果を一覧比較。変数間の関係整理や理論比較に。',
+    example: '| 著者(年) | 独立変数 | 従属変数 | 結果 | 備考 |\n|---|---|---|---|---|\n| Bloom(2015) | 在宅勤務 | 生産性 | +13% | RCT |\n| Golden(2006) | テレワーク頻度 | 職務満足 | 逆U字 | 調査研究 |'
+  },
+  narrative: {
+    title: '論述形式',
+    text: '段落構成の文章で記述。論文の先行研究セクションにそのまま近い形で使いたいときに。',
+    example: 'リモートワークとは、情報通信技術を\n活用して通常の勤務場所以外で業務を\n行う働き方を指す(Allen et al., 2015)。\nCOVID-19以降、その普及は急速に進み\n(Kniffin et al., 2021)、生産性への\n影響について多くの実証研究が蓄積\nされてきた。一方で...'
+  },
+  summary: {
+    title: '要約＋箇条書き',
+    text: '各トピックの冒頭に要約文＋詳細を箇条書きで補足。全体をざっと掴みたいときに。',
+    example: '### 生産性への影響\n【要約】リモートワークは生産性を\n高める傾向があるが、頻度や職種に\nよって効果が異なる。\n\n- Bloom et al.(2015): +13%（RCT）\n- Golden(2006): 週2-3日で最大効果\n- 職種による差異が大きい(Allen, 2015)'
+  },
+  paperDraft: {
+    title: '論文ドラフト構成',
+    text: '論文の章立て（問題意識→理論的背景→仮説→方法→考察）に沿った構成。執筆の叩き台として。',
+    example: '# 1. 問題意識\nCOVID-19以降、リモートワークが...\n\n# 2. 理論的背景と仮説\n## 2.1 リモートワークの定義\n...\n## 2.2 生産性への影響メカニズム\n...\n仮説1: リモートワーク頻度は...'
+  }
+};
+
+function showOutputDesc() {
+  const val = document.getElementById('outputType').value;
+  const desc = outputDescriptions[val];
+  const el = document.getElementById('outputDesc');
+  if (desc) {
+    el.innerHTML = `<div class="desc-title">${desc.title}</div>${desc.text}<code>${desc.example}</code>`;
+  }
+}
+// 初期表示
+document.addEventListener('DOMContentLoaded', showOutputDesc);
+
+/* ==== プロンプト生成 ==== */
+function generate(e) {
+  e.preventDefault();
+
+  const theme = document.getElementById('theme').value.trim();
+  if (!theme) return;
+
+  const v = id => document.getElementById(id).value.trim();
+  const s = id => document.getElementById(id).value;
+
+  const background    = v('background');
+  const researchQ     = v('researchQ');
+  const scope         = v('scope');
+  const keywords      = v('keywords');
+  const theories      = v('theories');
+  const references    = v('references');
+  const notes         = v('notes');
+  const discipline    = s('discipline');
+  const academicLevel = s('academicLevel');
+  const reviewStyle   = s('reviewStyle');
+  const citationStyle = s('citationStyle');
+  const theoryUse     = s('theoryUse');
+  const outputType    = s('outputType');
+  const language      = s('language');
+  const checkedItems  = getCheckedItems();
+
+  let md = `# 調査依頼：${theme}\n\n`;
+
+  // 前提条件ブロック
+  md += `## 前提条件\n`;
+  if (disciplineLabels[discipline]) md += `- **学問分野：** ${disciplineLabels[discipline]}\n`;
+  md += `- **求められる水準：** ${levelLabels[academicLevel]}\n`;
+  md += `- **引用規格：** ${citationLabels[citationStyle]}\n`;
+  md += `- **回答言語：** ${langLabels[language]}\n`;
+  md += `\n`;
+
+  if (background) {
+    md += `## 背景・目的\n${background}\n\n`;
+  }
+  if (researchQ) {
+    md += `## リサーチクエスチョン\n${researchQ}\n\n`;
+  }
+
+  // 調査内容
+  const discLabel = disciplineLabels[discipline] || '学術的知見';
+  md += `## 調査内容\n以下のテーマについて、${discLabel}の学術的知見に基づき調査・整理してください。\n\n`;
+  md += `**テーマ：** ${theme}\n\n`;
+
+  if (keywords) md += `**キーワード：** ${keywords}\n\n`;
+  if (theories) md += `**関連する理論・フレームワーク：** ${theories}\n\n`;
+  if (theoryUse !== 'none' && theoryUseLabels[theoryUse]) {
+    md += `**理論の位置づけ：** ${theoryUseLabels[theoryUse]}\n\n`;
+  }
+
+  // 変数構造
+  if (variables.length > 0) {
+    md += `## 変数間の関係構造\n`;
+    md += `以下の変数間の関係性を先行研究に基づいて整理してください。\n\n`;
+    const grouped = {};
+    variables.forEach(vr => {
+      if (!grouped[vr.role]) grouped[vr.role] = [];
+      grouped[vr.role].push(vr.name);
+    });
+    const roleOrder = ['independent', 'mediator', 'moderator', 'dependent', 'control'];
+    roleOrder.forEach(role => {
+      if (grouped[role]) {
+        md += `- **${roleLabels[role]}：** ${grouped[role].join('、')}\n`;
+      }
+    });
+    md += `\n特に以下の点を明らかにしてください：\n`;
+    md += `- 各変数間の関係を実証した先行研究（著者・年・結果）\n`;
+    md += `- 関係が一貫している点と、一貫していない点（矛盾する結果）\n`;
+    md += `- 媒介効果・調整効果を検証した研究があれば、その結果\n\n`;
+  }
+
+  if (scope) md += `## 調査範囲・制約条件\n${scope}\n\n`;
+
+  // 先行研究の整理方法
+  md += `## 先行研究の整理方法\n${reviewLabels[reviewStyle]}\n\n`;
+
+  if (checkedItems.length > 0) {
+    md += `## 出力に含める項目\n`;
+    checkedItems.forEach(item => { md += `- ${item}\n`; });
+    md += `\n`;
+  }
+
+  md += `## 出力形式\n${outputLabels[outputType]}\n\n`;
+
+  // 参考文献
+  const refItems = getCheckedRefItems();
+  let refSection = `## 参考文献に関する指示\n`;
+  refSection += `- 引用表記は **${citationLabels[citationStyle]}** に従うこと\n`;
+  refSection += `- 実在する文献のみを引用し、架空の文献を作成しないこと\n`;
+  refSection += `- 不確かな場合は「要確認」と明記すること\n`;
+  refItems.forEach(item => { refSection += `- ${item}\n`; });
+  if (references) refSection += `- ${references}\n`;
+  md += refSection + `\n`;
+
+  // 検索ソース制約
+  const sourceItems = [];
+  document.querySelectorAll('#sourceChecks input[type="checkbox"]:checked').forEach(cb => {
+    if (cb.value === 'peerreview') sourceItems.push('査読付き（peer-reviewed）論文のみを対象とすること');
+    if (cb.value === 'openaccess') sourceItems.push('オープンアクセスの文献を優先すること');
+  });
+  const ifMin = document.getElementById('ifMin').value.trim();
+  const citationMin = document.getElementById('citationMin').value.trim();
+  const sourceCountry = document.getElementById('sourceCountry').value.trim();
+  const sourceJournals = document.getElementById('sourceJournals').value.trim();
+  if (ifMin) sourceItems.push(`インパクトファクター ${ifMin} 以上のジャーナルに掲載された文献を優先すること`);
+  if (citationMin) sourceItems.push(`被引用数 ${citationMin} 件以上の文献を優先すること`);
+  if (sourceCountry) sourceItems.push(`対象とする国・地域：${sourceCountry}`);
+  if (sourceJournals) sourceItems.push(`優先するジャーナル・出版元：${sourceJournals}`);
+  const dbItems = [];
+  const dbLabels = {
+    gscholar: 'Google Scholar', pubmed: 'PubMed', scopus: 'Scopus',
+    wos: 'Web of Science', cinii: 'CiNii', jstage: 'J-STAGE',
+    ssrn: 'SSRN', eric: 'ERIC'
+  };
+  document.querySelectorAll('#dbChecks input[type="checkbox"]:checked').forEach(cb => {
+    dbItems.push(dbLabels[cb.value] || cb.value);
+  });
+  if (dbItems.length > 0) sourceItems.push(`優先する検索データベース：${dbItems.join('、')}`);
+
+  if (sourceItems.length > 0) {
+    md += `## 検索ソースの制約\n`;
+    sourceItems.forEach(item => { md += `- ${item}\n`; });
+    md += `\n`;
+  }
+
+  if (notes) md += `## その他の指示\n${notes}\n\n`;
+
+  document.getElementById('output').textContent = md;
+}
+
+/* ==== コピー ==== */
+function copyOutput() {
+  const output = document.getElementById('output');
+  const text = output.textContent;
+  if (!text || output.querySelector('.placeholder')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'コピー完了';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+/* ==== MDダウンロード ==== */
+function downloadMd() {
+  const output = document.getElementById('output');
+  const text = output.textContent;
+  if (!text || output.querySelector('.placeholder')) return;
+
+  const theme = document.getElementById('theme').value.trim() || 'prompt';
+  const safeName = theme.replace(/[\\/:*?"<>|]/g, '_').substring(0, 40);
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+
+  const blob = new Blob([text], { type: 'text/markdown; charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${dateStr}_${safeName}.md`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ==== Shift+Enter で変数追加（Enterだけでは反応しない） ==== */
+document.getElementById('varNameInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault(); // Enter単独でのフォーム送信を常に防止
+    if (e.shiftKey) { addVariable(); }
+  }
+});
+</script>
+</body>
+</html>
